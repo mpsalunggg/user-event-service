@@ -7,14 +7,46 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"user-event-service/consumer"
 	"user-event-service/handler"
+	"user-event-service/model"
+	"user-event-service/producer"
+)
+
+const (
+	KafkaBrokers = "localhost:9092"
+	KafkaTopic   = "user-registered"
 )
 
 func main() {
-	_, cancel := context.WithCancel(context.Background())
+	p, err := producer.NewProducer([]string{KafkaBrokers}, KafkaTopic)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer p.Close()
+
+	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	http.HandleFunc("GET /register", handler.RegisterHandler)
+	go consumer.Run(
+		ctx, []string{KafkaBrokers}, KafkaTopic,
+		"email-service",
+		func(u model.UserEvent) {
+			log.Printf("[email-service] Kirim welcome email ke %s", u.Email)
+		},
+	)
+
+	go consumer.Run(
+		ctx, []string{KafkaBrokers}, KafkaTopic,
+		"analytics-service",
+		func(u model.UserEvent) {
+			log.Printf("[analytics-service] Catat user baru id=%s", u.ID)
+		},
+	)
+
+	registerHandler := handler.NewRegisterHandler(p)
+
+	http.HandleFunc("POST /register", registerHandler.RegisterHandler)
 
 	srv := &http.Server{Addr: ":8080"}
 
