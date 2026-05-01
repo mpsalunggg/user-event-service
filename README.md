@@ -3,16 +3,18 @@
 Overview of the registration flow: the API persists the user, publishes a **`user-registered`** event to Kafka, and independent consumers react without blocking the HTTP response.
 
 ```mermaid
-flowchart TB
+flowchart LR
   subgraph ClientBlock[" "]
-    direction TB
     C["client<br/>curl / app"]
   end
-  subgraph APIBlock["API handler"]
+
+  subgraph APIStack["API handler"]
     direction TB
     H["POST /register :8080<br/><small>producer</small>"]
+    DB[("database<br/>users table")]
+    H -->|"simpan"| DB
   end
-  DB[("database<br/>users table")]
+
   subgraph KafkaBroker["Kafka broker"]
     classDef kafkaTopic fill:#faf5ff,stroke:#7c3aed,stroke-width:2px
     subgraph Topic["topic: user-registered"]
@@ -23,11 +25,12 @@ flowchart TB
       class Topic,P0,P1,P2 kafkaTopic
     end
   end
+
   Email["email-service<br/><small>kirim welcome email</small>"]
   Analytics["analytics-service<br/><small>catat user baru</small>"]
+
   C -->|"POST"| H
   H -.->|"201 Created"| C
-  H -->|"simpan"| DB
   H -->|"publish"| Topic
   Topic --> Email
   Topic --> Analytics
