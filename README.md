@@ -35,3 +35,51 @@ flowchart LR
   Topic --> Email
   Topic --> Analytics
 ```
+
+## Kafka CLI (`kafkacli`)
+
+A Go binary at `cmd/kafkacli` that connects directly to the Kafka broker from the host — no `docker exec` required.
+
+**Prerequisite:** broker must be running (`docker compose up -d`).
+
+| Sub-command | What it does |
+|-------------|--------------|
+| `consume`   | Read messages from a topic and print to stdout |
+| `produce`   | Send messages to a topic (one-liner or interactive stdin) |
+| `topics`    | List all topics with their metadata |
+
+### Usage via `go run`
+
+```bash
+# Consume — only new messages
+go run ./cmd/kafkacli consume
+
+# Consume — all retained messages from offset 0
+go run ./cmd/kafkacli consume -from-beginning
+
+# Consume different topic/broker
+go run ./cmd/kafkacli consume -topic my-topic -broker localhost:9092
+
+# Produce — single message
+go run ./cmd/kafkacli produce -msg '{"name":"Budi","email":"budi@example.com"}'
+
+# Produce — interactive (type one message per line, Ctrl-C to exit)
+go run ./cmd/kafkacli produce
+
+# List topics
+go run ./cmd/kafkacli topics
+```
+
+### Usage via `make`
+
+```bash
+make kafkacli-consume                          # new messages only
+make kafkacli-consume ARGS="-from-beginning"   # from offset 0
+make kafkacli-produce ARGS='-msg {"name":"x"}' # single message
+make kafkacli-produce                          # interactive stdin
+make kafkacli-topics                           # list topics
+
+# Build binary to bin/kafkacli
+make build-kafkacli
+./bin/kafkacli consume -from-beginning
+```
